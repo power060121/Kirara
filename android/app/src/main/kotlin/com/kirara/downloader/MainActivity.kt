@@ -1,4 +1,4 @@
-package com.xmedia.xmedia_downloader
+package com.kirara.downloader
 
 import android.app.Activity
 import android.content.ContentValues
@@ -22,8 +22,8 @@ import java.io.File
  * - 下载先落到 App 专属外部目录（免权限），完成后由这里导出到目标位置。
  */
 class MainActivity : FlutterActivity() {
-    private val channelName = "xmedia/storage"
-    private val systemChannelName = "xmedia/system"
+    private val channelName = "kirara/storage"
+    private val systemChannelName = "kirara/system"
     private val reqPickDir = 4101
     private var pendingPick: MethodChannel.Result? = null
 
@@ -173,7 +173,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    /** 把 SAF 文档 ID（如 primary:Download/XMedia）翻译成用户可读路径；非外部存储提供方返回 null。 */
+    /** 把 SAF 文档 ID（如 primary:Download/Kirara）翻译成用户可读路径；非外部存储提供方返回 null。 */
     private fun docIdToPath(docId: String): String? {
         val idx = docId.indexOf(':')
         if (idx < 0) return null

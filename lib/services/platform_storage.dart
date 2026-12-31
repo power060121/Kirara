@@ -24,7 +24,7 @@ class SaveLocation {
 
 /// 各端默认下载目录、目录选择与 Android 导出逻辑。
 class PlatformStorage {
-  static const MethodChannel _channel = MethodChannel('xmedia/storage');
+  static const MethodChannel _channel = MethodChannel('kirara/storage');
   static const String androidSubDir = 'Kirara';
   static const String _prefsFile = 'selected_tree.txt';
 

@@ -3,7 +3,7 @@
 一套 Dart/Flutter 代码覆盖 **Windows (.exe) / Android (.apk) / iOS (.app)** 的 X（Twitter）推文媒体下载工具。
 给定公开推文链接 → 解析原图与最高码率 MP4（含 GIF）→ 直连 twimg CDN 下载到本地。
 
-> 名字取自《明日方舟》干员**绮良（Kirara）**的紫色小章鱼气质。Android 的 `applicationId` / iOS 的 Bundle ID 仍保留 `com.xmedia.*`，是为了让已安装旧版（XMedia Downloader）的用户能直接覆盖升级、不丢下载历史和保存目录设置；桌面窗口标题、桌面图标文字、exe 名、Release 附件名均已改为 Kirara。
+> 名字取自《明日方舟》干员**绮良（Kirara）**的紫色小章鱼气质。包名已彻底改为 `com.kirara.downloader`（Android applicationId / iOS Bundle ID），与旧版 XMedia Downloader 是两个独立应用，**升级需先卸载旧版再装新版**。
 
 - **不登录、不爬时间线、不抓用户历史、不发帖**：只走「单条/多条 status URL → 媒体」这一条路径。
 - **解析层**：并发请求 `api.fxtwitter.com/i/status/{id}`（v1）、`/2/status/{id}`（v2）与 `api.vxtwitter.com/i/status/{id}`，先返回可用结果者胜出，不依赖 yt-dlp / Nitter / 浏览器自动化。

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.xmedia.xmedia_downloader"
+    namespace = "com.kirara.downloader"
     compileSdk = flutter.compileSdkVersion
     // 纯 Dart/Flutter 应用无原生 C++ 代码，无需下载 NDK
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.xmedia.xmedia_downloader"
+        applicationId = "com.kirara.downloader"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

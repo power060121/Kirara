@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 /// 系统级能力：打开外部链接、调起 Android APK 安装器。
 class PlatformSystem {
-  static const MethodChannel _channel = MethodChannel('xmedia/system');
+  static const MethodChannel _channel = MethodChannel('kirara/system');
 
   /// 用系统浏览器打开链接（Android 走 Intent.ACTION_VIEW，桌面走系统默认程序）。
   static Future<void> openUrl(String url) async {
