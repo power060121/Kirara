@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.xmedia" "\0"
-            VALUE "FileDescription", "xmedia_downloader" "\0"
+            VALUE "CompanyName", "Kirara" "\0"
+            VALUE "FileDescription", "Kirara" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "xmedia_downloader" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.xmedia. All rights reserved." "\0"
-            VALUE "OriginalFilename", "xmedia_downloader.exe" "\0"
-            VALUE "ProductName", "xmedia_downloader" "\0"
+            VALUE "InternalName", "kirara" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Kirara. All rights reserved." "\0"
+            VALUE "OriginalFilename", "kirara.exe" "\0"
+            VALUE "ProductName", "Kirara" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

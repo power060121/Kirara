@@ -60,7 +60,7 @@ class FxTwitterClient {
 
   static const _headers = {
     'Accept': 'application/json',
-    'User-Agent': 'XMediaDownloader/1.0',
+    'User-Agent': 'Kirara/1.0',
   };
 
   Future<ParsedTweet> fetch(String statusId) async {

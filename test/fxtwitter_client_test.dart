@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
-import 'package:xmedia_downloader/core/fxtwitter_client.dart';
+import 'package:kirara/core/fxtwitter_client.dart';
 
 http.Response _json(Map<String, dynamic> body, int status) => http.Response(
       jsonEncode(body),

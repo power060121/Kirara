@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:xmedia_downloader/core/url_parser.dart';
+import 'package:kirara/core/url_parser.dart';
 
 void main() {
   test('识别常见 X/Twitter 链接形态', () {

@@ -170,7 +170,7 @@ class _HomePageState extends State<HomePage> {
     }
     try {
       final tmp = await getTemporaryDirectory();
-      final dest = p.join(tmp.path, 'update', 'xmedia-${release.version}.apk');
+      final dest = p.join(tmp.path, 'update', 'kirara-${release.version}.apk');
       final file = await downloadUpdateFile(
         url: asset.downloadUrl,
         destPath: dest,
@@ -191,7 +191,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _initSaveLocation() async {
-    // Android 优先恢复上次授权的目录，否则用默认「下载/XMediaDownloader」
+    // Android 优先恢复上次授权的目录，否则用默认「下载/Kirara」
     final saved = await PlatformStorage.loadTreeSelection();
     final loc = saved ?? await PlatformStorage.defaultSaveLocation();
     if (!mounted) return;
@@ -481,7 +481,7 @@ class _HomePageState extends State<HomePage> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('XMedia Downloader'),
+        title: const Text('Kirara'),
         centerTitle: false,
         actions: [
           IconButton(
@@ -648,7 +648,7 @@ class _HomePageState extends State<HomePage> {
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               _treeUri == null
-                                  ? '默认保存到系统「下载/XMediaDownloader」；点「选择」可改为任意文件夹（下载完成后自动写入，无需额外权限）。'
+                                  ? '默认保存到系统「下载/Kirara」；点「选择」可改为任意文件夹（下载完成后自动写入，无需额外权限）。'
                                   : '已授权文件夹，下载完成后自动写入该目录；点「选择」可重新指定。',
                               style: theme.textTheme.bodySmall,
                             ),

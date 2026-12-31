@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 /// 保存目标。
 /// - 桌面 / iOS：直接写 [displayPath] 指向的文件系统目录；
 /// - Android：受分区存储限制，`/storage/emulated/0/Download` 等公共目录不能直接用 File 写入：
-///   * [treeUri] 为空 → 下载完成后通过 MediaStore 写入公共「下载/XMediaDownloader」；
+///   * [treeUri] 为空 → 下载完成后通过 MediaStore 写入公共「下载/Kirara」；
 ///   * [treeUri] 非空 → 用户经系统文件夹选择器授权的任意目录（SAF 目录树），完成后导出到该目录。
 class SaveLocation {
   final String displayPath;
@@ -25,7 +25,7 @@ class SaveLocation {
 /// 各端默认下载目录、目录选择与 Android 导出逻辑。
 class PlatformStorage {
   static const MethodChannel _channel = MethodChannel('xmedia/storage');
-  static const String androidSubDir = 'XMediaDownloader';
+  static const String androidSubDir = 'Kirara';
   static const String _prefsFile = 'selected_tree.txt';
 
   // ---------------------------------------------------------------------------
@@ -49,7 +49,7 @@ class PlatformStorage {
       return SaveLocation(displayPath: await defaultDownloadDirectory());
     } catch (_) {
       // 测试环境或无插件环境下的兜底显示
-      return const SaveLocation(displayPath: 'Downloads/XMediaDownloader');
+      return const SaveLocation(displayPath: 'Downloads/Kirara');
     }
   }
 
@@ -58,14 +58,14 @@ class PlatformStorage {
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       try {
         final downloads = await getDownloadsDirectory();
-        if (downloads != null) return p.join(downloads.path, 'XMediaDownloader');
+        if (downloads != null) return p.join(downloads.path, 'Kirara');
       } catch (_) {}
       final docs = await getApplicationDocumentsDirectory();
-      return p.join(docs.path, 'XMediaDownloader');
+      return p.join(docs.path, 'Kirara');
     }
     // iOS：写入 App 沙盒文档目录
     final docs = await getApplicationDocumentsDirectory();
-    return p.join(docs.path, 'XMediaDownloader');
+    return p.join(docs.path, 'Kirara');
   }
 
   /// Android 下载暂存目录：App 专属外部目录（免权限），导出到目标目录后再清理。

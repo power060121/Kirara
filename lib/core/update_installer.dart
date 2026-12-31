@@ -19,7 +19,7 @@ Future<File> downloadUpdateFile({
     final uri = Uri.parse(url);
     final req = http.Request('GET', uri);
     req.headers.addAll(const {
-      'User-Agent': 'XMediaDownloader',
+      'User-Agent': 'Kirara',
       'Accept': '*/*',
     });
     final http.StreamedResponse resp;

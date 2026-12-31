@@ -2,10 +2,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:xmedia_downloader/core/download_manager.dart';
-import 'package:xmedia_downloader/core/fxtwitter_client.dart';
-import 'package:xmedia_downloader/core/models.dart';
-import 'package:xmedia_downloader/core/url_parser.dart';
+import 'package:kirara/core/download_manager.dart';
+import 'package:kirara/core/fxtwitter_client.dart';
+import 'package:kirara/core/models.dart';
+import 'package:kirara/core/url_parser.dart';
 
 /// 端到端离线集成测试：
 /// 真实 FxTwitter v1 JSON fixture + 本地 HTTP Mock CDN，验证「解析 → 选最高码率/原图 → 流式落盘 → 非 0 字节校验」。
@@ -13,7 +13,7 @@ import 'package:xmedia_downloader/core/url_parser.dart';
 void main() {
   late HttpServer server;
   late String base;
-  final tmpDir = Directory.systemTemp.createTempSync('xmedia_test_');
+  final tmpDir = Directory.systemTemp.createTempSync('kirara_test_');
 
   setUpAll(() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

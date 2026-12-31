@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:xmedia_downloader/core/update_checker.dart';
-import 'package:xmedia_downloader/core/update_installer.dart';
+import 'package:kirara/core/update_checker.dart';
+import 'package:kirara/core/update_installer.dart';
 
 void main() {
   group('版本号工具', () {
@@ -30,14 +30,14 @@ void main() {
   group('AppRelease 解析', () {
     final json = {
       'tag_name': 'v1.3.0',
-      'name': 'XMedia Downloader v1.3.0',
+      'name': 'Kirara v1.3.0',
       'body': '## 更新内容\n- 修复保存目录\n- 提升解析速度',
-      'html_url': 'https://github.com/example/XMediaDownloader/releases/tag/v1.3.0',
+      'html_url': 'https://github.com/example/Kirara/releases/tag/v1.3.0',
       'published_at': '2026-12-30T08:00:00Z',
       'assets': [
-        {'name': 'XMediaDownloader-Windows-v1.3.0.zip', 'browser_download_url': 'https://example.com/win.zip', 'size': 100, 'content_type': 'application/zip'},
-        {'name': 'XMediaDownloader-Android-v1.3.0.apk', 'browser_download_url': 'https://example.com/android.apk', 'size': 47000000, 'content_type': 'application/vnd.android.package-archive'},
-        {'name': 'XMediaDownloader-Windows-v1.3.0.exe', 'browser_download_url': 'https://example.com/win.exe', 'size': 9000000, 'content_type': 'application/octet-stream'},
+        {'name': 'Kirara-Windows-v1.3.0.zip', 'browser_download_url': 'https://example.com/win.zip', 'size': 100, 'content_type': 'application/zip'},
+        {'name': 'Kirara-Android-v1.3.0.apk', 'browser_download_url': 'https://example.com/android.apk', 'size': 47000000, 'content_type': 'application/vnd.android.package-archive'},
+        {'name': 'Kirara-Windows-v1.3.0.exe', 'browser_download_url': 'https://example.com/win.exe', 'size': 9000000, 'content_type': 'application/octet-stream'},
         {'name': '', 'browser_download_url': 'https://example.com/empty'},
       ],
     };
@@ -79,7 +79,7 @@ void main() {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       base = 'http://127.0.0.1:${server.port}';
       server.listen((req) async {
-        if (req.uri.path != '/repos/example/XMediaDownloader/releases/latest') {
+        if (req.uri.path != '/repos/example/Kirara/releases/latest') {
           req.response.statusCode = 404;
           await req.response.close();
           return;
@@ -91,9 +91,9 @@ void main() {
             req.response.write(jsonEncode({
               'tag_name': 'v1.4.0',
               'body': '修复若干问题',
-              'html_url': 'https://github.com/example/XMediaDownloader/releases/tag/v1.4.0',
+              'html_url': 'https://github.com/example/Kirara/releases/tag/v1.4.0',
               'assets': [
-                {'name': 'XMediaDownloader-Android-v1.4.0.apk', 'browser_download_url': 'https://example.com/a.apk'},
+                {'name': 'Kirara-Android-v1.4.0.apk', 'browser_download_url': 'https://example.com/a.apk'},
               ],
             }));
           case 'none':
@@ -115,7 +115,7 @@ void main() {
 
     test('返回新版本并判断是否更新', () async {
       mode = 'ok';
-      final checker = UpdateChecker(repo: 'example/XMediaDownloader', baseUrl: base, currentVersion: '1.0.0');
+      final checker = UpdateChecker(repo: 'example/Kirara', baseUrl: base, currentVersion: '1.0.0');
       addTearDown(checker.close);
       final release = await checker.fetchLatest();
       expect(release, isNotNull);
@@ -126,24 +126,24 @@ void main() {
 
     test('当前版本等于/高于最新版本时不算更新', () async {
       mode = 'ok';
-      final same = UpdateChecker(repo: 'example/XMediaDownloader', baseUrl: base, currentVersion: '1.4.0');
+      final same = UpdateChecker(repo: 'example/Kirara', baseUrl: base, currentVersion: '1.4.0');
       addTearDown(same.close);
       expect(same.isNewer((await same.fetchLatest())!), isFalse);
-      final newer = UpdateChecker(repo: 'example/XMediaDownloader', baseUrl: base, currentVersion: '2.0.0');
+      final newer = UpdateChecker(repo: 'example/Kirara', baseUrl: base, currentVersion: '2.0.0');
       addTearDown(newer.close);
       expect(newer.isNewer((await newer.fetchLatest())!), isFalse);
     });
 
     test('仓库无 Release（404）返回 null', () async {
       mode = 'none';
-      final checker = UpdateChecker(repo: 'example/XMediaDownloader', baseUrl: base, currentVersion: '1.0.0');
+      final checker = UpdateChecker(repo: 'example/Kirara', baseUrl: base, currentVersion: '1.0.0');
       addTearDown(checker.close);
       expect(await checker.fetchLatest(), isNull);
     });
 
     test('限流 403 抛出 UpdateException', () async {
       mode = 'limited';
-      final checker = UpdateChecker(repo: 'example/XMediaDownloader', baseUrl: base, currentVersion: '1.0.0');
+      final checker = UpdateChecker(repo: 'example/Kirara', baseUrl: base, currentVersion: '1.0.0');
       addTearDown(checker.close);
       await expectLater(
         checker.fetchLatest(),
@@ -153,7 +153,7 @@ void main() {
 
     test('响应不是 JSON 抛出 UpdateException', () async {
       mode = 'broken';
-      final checker = UpdateChecker(repo: 'example/XMediaDownloader', baseUrl: base, currentVersion: '1.0.0');
+      final checker = UpdateChecker(repo: 'example/Kirara', baseUrl: base, currentVersion: '1.0.0');
       addTearDown(checker.close);
       await expectLater(checker.fetchLatest(), throwsA(isA<UpdateException>()));
     });
@@ -170,7 +170,7 @@ void main() {
     late HttpServer server;
     late String base;
     var mode = 'apk';
-    final tmpDir = Directory.systemTemp.createTempSync('xmedia_update_test_');
+    final tmpDir = Directory.systemTemp.createTempSync('kirara_update_test_');
 
     setUpAll(() async {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

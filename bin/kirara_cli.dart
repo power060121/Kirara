@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:xmedia_downloader/core/download_manager.dart';
-import 'package:xmedia_downloader/core/fxtwitter_client.dart';
-import 'package:xmedia_downloader/core/models.dart';
-import 'package:xmedia_downloader/core/url_parser.dart';
+import 'package:kirara/core/download_manager.dart';
+import 'package:kirara/core/fxtwitter_client.dart';
+import 'package:kirara/core/models.dart';
+import 'package:kirara/core/url_parser.dart';
 
 /// Windows 最小可运行 Demo（纯 Dart，可用 `dart compile exe` 直接产出单文件 exe）。
 /// 与 Flutter App 共用 lib/core 下全部解析与下载逻辑。
@@ -178,10 +178,10 @@ extension on DownloadJob {
 
 void _printHelp() {
   stdout.writeln('''
-XMediaDownloader CLI — X/Twitter 推文媒体下载器（FxTwitter API + twimg 直连）
+Kirara CLI — X/Twitter 推文媒体下载器（FxTwitter API + twimg 直连）
 
 用法:
-  xmedia [options] <URL|推文ID> [URL...]
+  kirara [options] <URL|推文ID> [URL...]
 
 选项:
   -u, --url <URL>        推文链接（可重复传入）
@@ -195,7 +195,7 @@ XMediaDownloader CLI — X/Twitter 推文媒体下载器（FxTwitter API + twimg
   -h, --help             显示帮助
 
 示例:
-  xmedia https://x.com/NASA/status/2094024294988701975
-  xmedia -u https://x.com/NASA/status/2138009661886365950 -d ./media
+  kirara https://x.com/NASA/status/2094024294988701975
+  kirara -u https://x.com/NASA/status/2138009661886365950 -d ./media
 ''');
 }

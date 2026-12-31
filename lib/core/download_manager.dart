@@ -147,7 +147,7 @@ class DownloadManager {
     final uri = _resolve(Uri.parse(job.asset.url));
     final request = http.Request('GET', uri);
     request.headers.addAll({
-      'User-Agent': 'Mozilla/5.0 (compatible; XMediaDownloader/1.0)',
+      'User-Agent': 'Mozilla/5.0 (compatible; Kirara/1.0)',
       'Accept': '*/*',
     });
 

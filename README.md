@@ -1,7 +1,9 @@
-# XMedia Downloader
+# Kirara
 
 一套 Dart/Flutter 代码覆盖 **Windows (.exe) / Android (.apk) / iOS (.app)** 的 X（Twitter）推文媒体下载工具。
 给定公开推文链接 → 解析原图与最高码率 MP4（含 GIF）→ 直连 twimg CDN 下载到本地。
+
+> 名字取自《明日方舟》干员**绮良（Kirara）**的紫色小章鱼气质。Android 的 `applicationId` / iOS 的 Bundle ID 仍保留 `com.xmedia.*`，是为了让已安装旧版（XMedia Downloader）的用户能直接覆盖升级、不丢下载历史和保存目录设置；桌面窗口标题、桌面图标文字、exe 名、Release 附件名均已改为 Kirara。
 
 - **不登录、不爬时间线、不抓用户历史、不发帖**：只走「单条/多条 status URL → 媒体」这一条路径。
 - **解析层**：并发请求 `api.fxtwitter.com/i/status/{id}`（v1）、`/2/status/{id}`（v2）与 `api.vxtwitter.com/i/status/{id}`，先返回可用结果者胜出，不依赖 yt-dlp / Nitter / 浏览器自动化。
@@ -14,7 +16,7 @@
 ## 1. 项目结构
 
 ```
-XMediaDownloader/
+Kirara/
 ├── lib/
 │   ├── core/                       # 纯 Dart 核心，Flutter UI 与 CLI 共用
 │   │   ├── url_parser.dart         # 各种 X/Twitter URL → status ID
@@ -34,7 +36,7 @@ XMediaDownloader/
 │   ├── app.dart / main.dart        # Flutter 入口
 │   └── ...
 ├── bin/
-│   ├── xmedia_cli.dart             # Windows 最小可运行 Demo（可编译为单文件 exe）
+│   ├── kirara_cli.dart             # Windows 最小可运行 Demo（可编译为单文件 exe）
 │   └── mock_cdn_server.dart        # 本地 Mock CDN（离线联调用）
 ├── test/                           # 单元测试 + 端到端离线集成测试
 ├── windows/  android/  ios/        # 各平台原生工程壳（flutter create 生成）
@@ -93,7 +95,7 @@ flutter test
 
 ```bash
 flutter run -d windows                       # 调试运行
-flutter build windows --release              # 产物：build\windows\x64\runner\Release\xmedia_downloader.exe
+flutter build windows --release              # 产物：build\windows\x64\runner\Release\kirara.exe
 ```
 
 > 若需单文件分发，可对 Release 目录用 Inno Setup / WiX 打包安装器；该目录已包含 `flutter_windows.dll`、`data\` 与原生资源，不能直接只拷贝 exe。
@@ -104,12 +106,12 @@ flutter build windows --release              # 产物：build\windows\x64\runner
 
 ```bash
 # Dart 3.14+（含 build hooks 支持）
-dart build cli -t bin/xmedia_cli.dart -o build/cli
-# 产物：build\cli\bundle\bin\xmedia_cli.exe
+dart build cli -t bin/kirara_cli.dart -o build/cli
+# 产物：build\cli\bundle\bin\kirara_cli.exe
 
-build\cli\bundle\bin\xmedia_cli.exe "https://x.com/NASA/status/2094024294988701975" -d ./downloads
-build\cli\bundle\bin\xmedia_cli.exe -u "https://x.com/NASA/status/2138009661886365950" -d ./downloads --json
-build\cli\bundle\bin\xmedia_cli.exe -f urls.txt -d ./downloads -c 3
+build\cli\bundle\bin\kirara_cli.exe "https://x.com/NASA/status/2094024294988701975" -d ./downloads
+build\cli\bundle\bin\kirara_cli.exe -u "https://x.com/NASA/status/2138009661886365950" -d ./downloads --json
+build\cli\bundle\bin\kirara_cli.exe -f urls.txt -d ./downloads -c 3
 ```
 
 > 旧版 Dart（`dart compile exe` 不支持 build hooks）可单独用不含 `file_picker` 的最小 pubspec 编译 CLI，或升级到 Dart 3.14+。
@@ -131,7 +133,7 @@ adb install -r build\app\outputs\flutter-apk\app-release.apk
 
 > **Android 保存目录机制（分区存储）**：Android 10+ 不能用 `File` 直接往 `/storage/emulated/0/Download` 等公共目录写文件，因此：
 > - 下载先落到 App 专属外部目录 `Android/data/<包名>/files/staging`（免任何存储权限）；
-> - 默认目标「下载/XMediaDownloader」由原生 `MediaStore` 写入（`MainActivity.kt` 的 `saveToDownloads`）；
+> - 默认目标「下载/Kirara」由原生 `MediaStore` 写入（`MainActivity.kt` 的 `saveToDownloads`）；
 > - 点「选择」调起系统文件夹选择器（`ACTION_OPEN_DOCUMENT_TREE`），用户可选任意文件夹，授权后由 `DocumentsContract` 写入（`exportToTree`），授权 URI 持久化到 `selected_tree.txt`，重启 App 后仍生效；
 > - 导出成功后自动删除暂存文件，避免双份占用；失败则在状态栏逐个列出文件名与原因。
 
@@ -217,7 +219,7 @@ flutter test
 |---|---|
 | `flutter analyze` | No issues found |
 | `flutter test` | 24/24 通过（含本地 HTTP Mock CDN 端到端字节校验、并发竞速/超时/回退） |
-| Windows CLI 可执行文件 | `build/cli/bundle/bin/xmedia_cli.exe`（6.8 MB，用 `dart build cli` 生成） |
+| Windows CLI 可执行文件 | `build/cli/bundle/bin/kirara_cli.exe`（6.8 MB，用 `dart build cli` 生成） |
 | Android 安装包 | `build/app/outputs/flutter-apk/app-release.apk`（46.4 MB，已用 `aapt` 校验包名与 INTERNET 权限） |
 | 真实 FxTwitter API 解析 | `--dry-run` 实测两条 NASA 公开推文，选出 4K 25.1 Mbps MP4 与 `?name=orig` 原图 |
 | 全链路下载 Demo | CLI + 本地 Mock CDN 下载 3 个文件，均为非 0 字节，进度回调正常 |
@@ -261,18 +263,18 @@ flutter test
 
 ### 8.1 首次把项目上传到 GitHub
 
-1. 在 GitHub 右上角 **New repository** 新建空仓库（例如 `XMediaDownloader`，不要勾选 Initialize with README / .gitignore）。
+1. 在 GitHub 右上角 **New repository** 新建空仓库（例如 `Kirara`，不要勾选 Initialize with README / .gitignore）。
 2. 在项目根目录执行（把 `<你的用户名>` 换成你的 GitHub 账号）：
 
 ```bash
 git init -b main
 git add -A
-git commit -m "feat: XMedia Downloader 首个版本（Windows/Android，内置应用内更新）"
-git remote add origin https://github.com/<你的用户名>/XMediaDownloader.git
+git commit -m "feat: Kirara 首个版本（Windows/Android，内置应用内更新）"
+git remote add origin https://github.com/<你的用户名>/Kirara.git
 git push -u origin main
 ```
 
-> 推送时会要求登录 GitHub：HTTPS 方式用 **Personal Access Token**（Settings → Developer settings → Personal access tokens，勾选 `repo`）作为密码；或配置 SSH key 后用 `git@github.com:<你的用户名>/XMediaDownloader.git`。
+> 推送时会要求登录 GitHub：HTTPS 方式用 **Personal Access Token**（Settings → Developer settings → Personal access tokens，勾选 `repo`）作为密码；或配置 SSH key 后用 `git@github.com:<你的用户名>/Kirara.git`。
 
 3. 打开仓库 **Settings → Actions → General → Workflow permissions**，选择 **Read and write permissions** 并保存（Release 上传附件需要）。
 
@@ -292,8 +294,8 @@ git push origin main --tags
 推送 tag 后 `.github/workflows/release.yml` 会自动：
 - 跑 `flutter analyze` 与 `flutter test`；
 - 用 `--dart-define=GITHUB_REPO=<owner>/<repo> --dart-define=APP_VERSION=1.1.0` 构建 Release APK；
-- 创建 GitHub Release 并上传 `XMediaDownloader-Android-v1.1.0.apk`；
-- 同时尝试构建 Windows 版并上传 `XMediaDownloader-Windows-v1.1.0.zip`（该 job 失败不影响 APK 发布）。
+- 创建 GitHub Release 并上传 `Kirara-Android-v1.1.0.apk`；
+- 同时尝试构建 Windows 版并上传 `Kirara-Windows-v1.1.0.zip`（该 job 失败不影响 APK 发布）。
 - 发布后可在 Releases 页面编辑该版本的说明文字（App 更新弹窗展示的「更新内容」就是 Release 的正文 body）。
 
 也可以在 GitHub 网页 **Releases → Draft a new release** 手动上传本地构建的 APK（`flutter build apk --release --dart-define=GITHUB_REPO=<owner>/<repo> --dart-define=APP_VERSION=1.1.0`），tag 同样用 `vX.Y.Z`。

@@ -59,11 +59,11 @@ jobs:
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk \
-            "dist/XMediaDownloader-Android-${{ steps.ver.outputs.tag }}.apk"
+            "dist/Kirara-Android-${{ steps.ver.outputs.tag }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: XMediaDownloader-Android-${{ steps.ver.outputs.tag }}
+          name: Kirara-Android-${{ steps.ver.outputs.tag }}
           path: dist/*.apk
 
       - name: Publish GitHub Release
@@ -117,11 +117,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path build/windows/x64/runner/Release/* `
-            -DestinationPath "dist/XMediaDownloader-Windows-${{ steps.ver.outputs.tag }}.zip"
+            -DestinationPath "dist/Kirara-Windows-${{ steps.ver.outputs.tag }}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: XMediaDownloader-Windows-${{ steps.ver.outputs.tag }}
+          name: Kirara-Windows-${{ steps.ver.outputs.tag }}
           path: dist/*.zip
 
       - name: Publish GitHub Release

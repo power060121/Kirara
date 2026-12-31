@@ -168,7 +168,7 @@ class UpdateChecker {
     try {
       resp = await _client.get(uri, headers: const {
         'Accept': 'application/vnd.github+json',
-        'User-Agent': 'XMediaDownloader',
+        'User-Agent': 'Kirara',
       }).timeout(timeout);
     } on TimeoutException {
       throw const UpdateException('检查更新超时，请稍后重试');

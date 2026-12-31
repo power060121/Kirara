@@ -34,14 +34,14 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "pickDirectory" -> pickDirectory(result)
                     "defaultDownloadsLabel" -> {
-                        val sub = call.argument<String>("subDir") ?: "XMediaDownloader"
+                        val sub = call.argument<String>("subDir") ?: "Kirara"
                         result.success("${defaultDownloadsBasePath()}/$sub")
                     }
                     "saveToDownloads" -> {
                         val sourcePath = call.argument<String>("sourcePath") ?: ""
                         val name = call.argument<String>("name") ?: ""
                         val mime = call.argument<String>("mime") ?: "application/octet-stream"
-                        val subDir = call.argument<String>("subDir") ?: "XMediaDownloader"
+                        val subDir = call.argument<String>("subDir") ?: "Kirara"
                         try {
                             result.success(saveToDownloads(sourcePath, name, mime, subDir))
                         } catch (e: Exception) {

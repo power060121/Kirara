@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:http/http.dart' as http;
-import 'package:xmedia_downloader/core/fxtwitter_client.dart';
-import 'package:xmedia_downloader/core/media_selector.dart';
-import 'package:xmedia_downloader/core/models.dart';
+import 'package:kirara/core/fxtwitter_client.dart';
+import 'package:kirara/core/media_selector.dart';
+import 'package:kirara/core/models.dart';
 
 void main() {
   group('MediaSelector', () {

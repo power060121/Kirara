@@ -1,7 +1,7 @@
-name: xmedia_downloader
+name: kirara
 description: 跨平台 X/Twitter 推文媒体下载器（FxTwitter API + twimg CDN 直连）
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

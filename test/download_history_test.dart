@@ -1,14 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:xmedia_downloader/core/download_history.dart';
+import 'package:kirara/core/download_history.dart';
 
 void main() {
   late Directory tmp;
   late HistoryStore store;
 
   setUp(() async {
-    tmp = await Directory.systemTemp.createTemp('xmedia_history_test');
+    tmp = await Directory.systemTemp.createTemp('kirara_history_test');
     store = HistoryStore(baseDir: tmp.path);
   });
 
@@ -22,7 +22,7 @@ void main() {
         authorHandle: 'u',
         text: 'hello $id',
         savedAt: DateTime(2026, 12, 31, 17, 30),
-        directory: 'Download/XMediaDownloader',
+        directory: 'Download/Kirara',
         files: files,
       );
 
@@ -39,7 +39,7 @@ void main() {
     expect(e.tweetUrl, 'https://x.com/u/status/100');
     expect(e.authorHandle, 'u');
     expect(e.text, 'hello 100');
-    expect(e.directory, 'Download/XMediaDownloader');
+    expect(e.directory, 'Download/Kirara');
     expect(e.files, ['1.jpg', '2.mp4']);
     expect(e.savedAt, DateTime(2026, 12, 31, 17, 30));
     expect(e.timeLabel, '2026-12-31 17:30');

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 /// 本地 Mock CDN + FxTwitter API，用于离线手动验收 CLI：
 ///   dart run bin/mock_cdn_server.dart
-///   dart run bin/xmedia_cli.dart -u 2094024294988701975 \
+///   dart run bin/kirara_cli.dart -u 2094024294988701975 \
 ///     --api-base http://127.0.0.1:8787 \
 ///     --host-map pbs.twimg.com=http://127.0.0.1:8787 \
 ///     --host-map video.twimg.com=http://127.0.0.1:8787 -d ./demo_out
