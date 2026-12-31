@@ -1,0 +1,31 @@
+name: xmedia_downloader
+description: 跨平台 X/Twitter 推文媒体下载器（FxTwitter API + twimg CDN 直连）
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  http: ^1.7.0
+  path: ^1.9.1
+  path_provider: ^2.1.7
+  file_picker: ^13.6.3
+
+# path_provider_android 2.3.x 引入 jni/jni_flutter，会强制 Android 构建安装 NDK + CMake。
+# 本应用无原生 C++ 代码，锁定 2.2.23 以保持 Android 构建轻量。
+dependency_overrides:
+  path_provider_android: 2.2.23
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  test: ^1.25.0
+
+flutter:
+  uses-material-design: true

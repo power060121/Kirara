@@ -1,0 +1,31 @@
+{
+  "code": 200,
+  "message": "OK",
+  "tweet": {
+    "id": "2138009661886365950",
+    "url": "https://x.com/NASA/status/2138009661886365950",
+    "text": "Photo from orbit.",
+    "author": {"screen_name": "NASA", "name": "NASA"},
+    "media": {
+      "all": [
+        {
+          "id": "1892823104407920640",
+          "url": "https://pbs.twimg.com/media/HautwNzWEAEtHnG.jpg?name=orig",
+          "width": 4096,
+          "height": 2730,
+          "format": "image/jpeg",
+          "type": "photo"
+        },
+        {
+          "id": "1892823104407920641",
+          "url": "https://pbs.twimg.com/media/HautwNzWEAEtHnG.jpg",
+          "width": 1200,
+          "height": 800,
+          "format": "image/jpeg",
+          "type": "photo"
+        }
+      ],
+      "photos": []
+    }
+  }
+}

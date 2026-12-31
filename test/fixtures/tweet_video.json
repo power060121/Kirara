@@ -1,0 +1,36 @@
+{
+  "code": 200,
+  "message": "OK",
+  "tweet": {
+    "id": "2094024294988701975",
+    "url": "https://x.com/NASA/status/2094024294988701975",
+    "text": "Liftoff! @NASARoman begins its flight to space.",
+    "author": {"screen_name": "NASA", "name": "NASA"},
+    "media": {
+      "all": [
+        {
+          "id": "2094024240437547008",
+          "url": "https://video.twimg.com/amplify_video/2094024240437547008/vid/avc1/3840x2160/qE7lB6dsLKuphA95.mp4?tag=29",
+          "thumbnail_url": "https://pbs.twimg.com/amplify_video_thumb/2094024240437547008/img/UIH-oa1BFucPXCpa.jpg",
+          "duration": 32.896,
+          "width": 3840,
+          "height": 2160,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/pl/MeWHHniTISojYyQH.m3u8?tag=29", "container": "m3u8"},
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/vid/avc1/480x270/UazEpdmCJehe4HMQ.mp4?tag=29", "bitrate": 256000, "container": "mp4", "codec": "h264"},
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/vid/avc1/1280x720/5OBu_Rw3hgFHw5Ao.mp4?tag=29", "bitrate": 2176000, "container": "mp4", "codec": "h264"},
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/vid/avc1/3840x2160/qE7lB6dsLKuphA95.mp4?tag=29", "bitrate": 25128000, "container": "mp4", "codec": "h264"}
+          ],
+          "variants": [
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/pl/MeWHHniTISojYyQH.m3u8?tag=29", "bitrate": 0, "content_type": "application/x-mpegURL"},
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/vid/avc1/480x270/UazEpdmCJehe4HMQ.mp4?tag=29", "bitrate": 256000, "content_type": "video/mp4"},
+            {"url": "https://video.twimg.com/amplify_video/2094024240437547008/vid/avc1/3840x2160/qE7lB6dsLKuphA95.mp4?tag=29", "bitrate": 25128000, "content_type": "video/mp4"}
+          ]
+        }
+      ],
+      "videos": []
+    }
+  }
+}
