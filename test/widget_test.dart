@@ -6,6 +6,7 @@ void main() {
     await tester.pumpWidget(const XMediaApp());
     expect(find.text('XMedia Downloader'), findsWidgets);
     expect(find.text('解析媒体'), findsOneWidget);
-    expect(find.text('一键下载全部'), findsOneWidget);
+    expect(find.text('下载选中（0）'), findsOneWidget);
+    expect(find.byTooltip('下载历史'), findsOneWidget);
   });
 }

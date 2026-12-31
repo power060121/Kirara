@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/app_config.dart';
+import '../core/download_history.dart';
 import '../core/download_manager.dart';
 import '../core/fxtwitter_client.dart';
 import '../core/models.dart';
@@ -15,6 +16,7 @@ import '../core/update_installer.dart';
 import '../core/url_parser.dart';
 import '../services/platform_storage.dart';
 import '../services/platform_system.dart';
+import 'history_page.dart';
 import 'update_dialog.dart';
 
 class HomePage extends StatefulWidget {
@@ -41,6 +43,27 @@ class _HomePageState extends State<HomePage> {
   int _mergedDuplicateCount = 0;
   DateTime _lastUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
+  // 解析预览勾选状态：key 为 "<tweetId>#<mediaIndex>"
+  final Set<String> _selected = {};
+  final Set<String> _seenTweetIds = {};
+  // 下载历史
+  final HistoryStore _historyStore = const HistoryStore();
+  List<HistoryEntry> _history = const [];
+
+  String _mediaKey(String tweetId, int index) => '$tweetId#$index';
+
+  int get _totalMediaCount => _tweets.fold<int>(0, (sum, t) => sum + t.media.length);
+
+  int get _selectedCount {
+    var n = 0;
+    for (final t in _tweets) {
+      for (var i = 0; i < t.media.length; i++) {
+        if (_selected.contains(_mediaKey(t.id, i))) n++;
+      }
+    }
+    return n;
+  }
+
   late final UpdateChecker? _updater = AppConfig.hasUpdateRepo
       ? UpdateChecker(
           repo: AppConfig.githubRepo,
@@ -56,8 +79,29 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _controller.addListener(_onTextChanged);
     _initSaveLocation();
+    _loadHistory();
     // 启动后静默检查更新：有新版本才在页面顶部显示提示条，失败不打扰用户
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates(silent: true));
+  }
+
+  Future<void> _loadHistory() async {
+    final list = await _historyStore.load();
+    if (!mounted) return;
+    setState(() => _history = list);
+  }
+
+  Future<void> _openHistory() async {
+    final url = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => HistoryPage(store: _historyStore)),
+    );
+    if (!mounted) return;
+    await _loadHistory();
+    if (url != null && url.isNotEmpty && mounted) {
+      // 从历史「再次解析」：回填链接并直接解析
+      _controller.text = url;
+      _controller.selection = TextSelection.collapsed(offset: url.length);
+      _parse();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -208,6 +252,8 @@ class _HomePageState extends State<HomePage> {
       _parsing = true;
       _tweets.clear();
       _tasks.clear();
+      _selected.clear();
+      _seenTweetIds.clear();
       _message = '正在解析 ${ids.length} 条推文（多条并发解析）...';
     });
 
@@ -233,6 +279,14 @@ class _HomePageState extends State<HomePage> {
             _tweets
               ..clear()
               ..addAll(results.whereType<ParsedTweet>());
+            // 新出现的推文默认勾选全部媒体
+            for (final t in _tweets) {
+              if (_seenTweetIds.add(t.id)) {
+                for (var k = 0; k < t.media.length; k++) {
+                  _selected.add(_mediaKey(t.id, k));
+                }
+              }
+            }
             _message = '正在解析 $finished/${ids.length} 条...';
           });
         }
@@ -274,9 +328,31 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> _downloadAll() async {
+  Future<void> _downloadSelected() async {
     if (_tweets.isEmpty) {
       setState(() => _message = '请先解析至少一条推文。');
+      return;
+    }
+    // 只收集用户勾选的媒体，生成对应的精简推文对象
+    final selectedTweets = <ParsedTweet>[];
+    for (final t in _tweets) {
+      final media = <MediaAsset>[];
+      for (var i = 0; i < t.media.length; i++) {
+        if (_selected.contains(_mediaKey(t.id, i))) media.add(t.media[i]);
+      }
+      if (media.isNotEmpty) {
+        selectedTweets.add(ParsedTweet(
+          id: t.id,
+          url: t.url,
+          authorHandle: t.authorHandle,
+          authorName: t.authorName,
+          text: t.text,
+          media: media,
+        ));
+      }
+    }
+    if (selectedTweets.isEmpty) {
+      setState(() => _message = '还没有勾选任何媒体，点击预览图右上角即可勾选。');
       return;
     }
     if (_outputDir.trim().isEmpty) {
@@ -294,7 +370,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     final jobs = <DownloadJob>[];
-    for (final tweet in _tweets) {
+    for (final tweet in selectedTweets) {
       jobs.addAll(buildJobs(tweet, stagingDir));
     }
     setState(() {
@@ -316,6 +392,7 @@ class _HomePageState extends State<HomePage> {
 
     // Android：把下载完成的暂存文件导出到用户目录（MediaStore 或所选 SAF 文件夹）
     final exportErrors = <String>[];
+    final exportFailedNames = <String>{};
     if (isAndroid) {
       final doneTasks = tasks.where((t) => t.status == DownloadStatus.done).toList();
       final target = SaveLocation(displayPath: _outputDir, treeUri: _treeUri);
@@ -338,15 +415,48 @@ class _HomePageState extends State<HomePage> {
           } catch (_) {}
         } catch (e) {
           exportErrors.add('$name：${_briefError(e)}');
+          exportFailedNames.add(name);
         }
       }
     }
+
+    // 写入下载历史：按推文归组，记录真正落盘成功的文件
+    final doneTasks = tasks.where((t) => t.status == DownloadStatus.done).toList();
+    final byTweet = <String, List<DownloadTask>>{};
+    for (final t in doneTasks) {
+      byTweet.putIfAbsent(t.job.tweetId, () => []).add(t);
+    }
+    var history = _history;
+    for (final entry in byTweet.entries) {
+      final files = entry.value
+          .map((t) => p.basename(t.job.targetPath))
+          .where((name) => !exportFailedNames.contains(name))
+          .toList();
+      if (files.isEmpty) continue;
+      final meta = _tweets.where((t) => t.id == entry.key).firstOrNull;
+      if (meta == null) continue;
+      final rec = HistoryEntry(
+        tweetId: meta.id,
+        tweetUrl: 'https://x.com/${meta.authorHandle}/status/${meta.id}',
+        authorHandle: meta.authorHandle,
+        text: meta.text,
+        savedAt: DateTime.now(),
+        directory: _outputDir,
+        files: files,
+      );
+      history = [
+        rec,
+        ...history.where((e) => e.tweetId != rec.tweetId),
+      ].take(HistoryStore.maxEntries).toList();
+    }
+    await _historyStore.save(history);
 
     if (!mounted) return;
     final done = tasks.where((t) => t.status == DownloadStatus.done).length;
     final failed = tasks.where((t) => t.status == DownloadStatus.failed).length;
     setState(() {
       _downloading = false;
+      _history = history;
       _tasks
         ..clear()
         ..addAll(tasks);
@@ -374,6 +484,11 @@ class _HomePageState extends State<HomePage> {
         title: const Text('XMedia Downloader'),
         centerTitle: false,
         actions: [
+          IconButton(
+            tooltip: '下载历史',
+            onPressed: _openHistory,
+            icon: const Icon(Icons.history),
+          ),
           IconButton(
             tooltip: '检查更新',
             onPressed: _checkingUpdate ? null : () => _checkForUpdates(),
@@ -481,6 +596,8 @@ class _HomePageState extends State<HomePage> {
                                 _controller.clear();
                                 _tweets.clear();
                                 _tasks.clear();
+                                _selected.clear();
+                                _seenTweetIds.clear();
                               }),
                               icon: const Icon(Icons.clear),
                               label: const Text('清空'),
@@ -540,9 +657,9 @@ class _HomePageState extends State<HomePage> {
                         Row(
                           children: [
                             FilledButton.icon(
-                              onPressed: (_downloading || _tweets.isEmpty) ? null : _downloadAll,
+                              onPressed: (_downloading || _selectedCount == 0) ? null : _downloadSelected,
                               icon: const Icon(Icons.download),
-                              label: Text(_downloading ? '下载中...' : '一键下载全部'),
+                              label: Text(_downloading ? '下载中...' : '下载选中（$_selectedCount）'),
                             ),
                             const SizedBox(width: 10),
                             if (_downloading)
@@ -578,8 +695,45 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 14),
                 ],
                 if (_tweets.isNotEmpty) ...[
-                  Text('解析结果（${_tweets.length} 条推文）', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '解析预览（${_tweets.length} 条推文 · 已选 $_selectedCount/$_totalMediaCount）',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _totalMediaCount == 0
+                            ? null
+                            : () => setState(() {
+                                  if (_selectedCount == _totalMediaCount) {
+                                    _selected.clear();
+                                  } else {
+                                    for (final t in _tweets) {
+                                      for (var i = 0; i < t.media.length; i++) {
+                                        _selected.add(_mediaKey(t.id, i));
+                                      }
+                                    }
+                                  }
+                                }),
+                        icon: Icon(
+                          _totalMediaCount > 0 && _selectedCount == _totalMediaCount
+                              ? Icons.deselect
+                              : Icons.select_all,
+                          size: 18,
+                        ),
+                        label: Text(_totalMediaCount > 0 && _selectedCount == _totalMediaCount ? '取消全选' : '全选'),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '点击缩略图勾选或取消，只会下载选中的媒体文件。',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+                    ),
+                  ),
                   ..._tweets.map((t) => _buildTweetCard(t, theme)),
                 ],
               ],
@@ -656,7 +810,31 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// 预览缩略图地址：图片用 small 变体省流量，视频用发布方缩略图。
+  String _previewUrl(MediaAsset m) {
+    if (m.kind == MediaKind.photo) {
+      return m.url
+          .replaceAll('name=orig', 'name=small')
+          .replaceAll('name=large', 'name=small')
+          .replaceAll('name=medium', 'name=small');
+    }
+    return m.thumbnailUrl ?? m.url;
+  }
+
+  String _mediaBadge(MediaAsset m) {
+    final kind = switch (m.kind) {
+      MediaKind.photo => '图片',
+      MediaKind.video => '视频',
+      MediaKind.gif => '动图',
+    };
+    final res = (m.width != null && m.height != null) ? ' ${m.width}×${m.height}' : '';
+    final dur = m.duration != null ? ' · ${m.duration!.round()}s' : '';
+    final bitrate = m.variants.isNotEmpty ? ' · ${(m.variants.first.bitrate / 1000).round()}kbps' : '';
+    return '$kind$res$dur$bitrate';
+  }
+
   Widget _buildTweetCard(ParsedTweet tweet, ThemeData theme) {
+    final downloaded = _history.any((e) => e.tweetId == tweet.id);
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -664,34 +842,137 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('@${tweet.authorHandle} · ${tweet.id}',
-                style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
-            const SizedBox(height: 6),
-            Text(tweet.text, maxLines: 3, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                for (var i = 0; i < tweet.media.length; i++)
-                  InputChip(
-                    label: Text(
-                      '${tweet.media[i].kind.name.toUpperCase()} '
-                      '${tweet.media[i].width ?? '?'}x${tweet.media[i].height ?? '?'}'
-                      '${tweet.media[i].variants.isNotEmpty ? ' · ${(tweet.media[i].variants.first.bitrate / 1000).round()}kbps' : ''}',
-                    ),
-                    avatar: Icon(
-                      tweet.media[i].kind == MediaKind.photo ? Icons.image : Icons.videocam,
-                      size: 16,
-                    ),
-                    tooltip: tweet.media[i].url,
-                    onPressed: () => Clipboard.setData(ClipboardData(text: tweet.media[i].url)),
+                Expanded(
+                  child: Text(
+                    '@${tweet.authorHandle} · ${tweet.id}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
                   ),
-                if (tweet.media.isEmpty)
-                  Text('该推文没有可下载的图片或视频', style: theme.textTheme.bodySmall),
+                ),
+                if (downloaded)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(Icons.check_circle, size: 15),
+                    label: const Text('已下载'),
+                  ),
               ],
             ),
+            if (tweet.authorName.isNotEmpty)
+              Text(
+                tweet.authorName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+              ),
+            const SizedBox(height: 6),
+            Text(tweet.text, maxLines: 3, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 10),
+            if (tweet.media.isEmpty)
+              Text('该推文没有可下载的图片或视频', style: theme.textTheme.bodySmall)
+            else
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (var i = 0; i < tweet.media.length; i++)
+                    _buildMediaTile(tweet, i, tweet.media[i], theme),
+                ],
+              ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMediaTile(ParsedTweet tweet, int index, MediaAsset m, ThemeData theme) {
+    final key = _mediaKey(tweet.id, index);
+    final selected = _selected.contains(key);
+    final scheme = theme.colorScheme;
+    const size = 136.0;
+    return Tooltip(
+      message: m.url,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() {
+          if (!_selected.remove(key)) _selected.add(key);
+        }),
+        child: Container(
+          width: size,
+          height: size,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 3 : 1,
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                _previewUrl(m),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Center(
+                  child: Icon(
+                    m.kind == MediaKind.photo ? Icons.image_outlined : Icons.movie_outlined,
+                    size: 32,
+                    color: scheme.outline,
+                  ),
+                ),
+                loadingBuilder: (_, child, progress) {
+                  if (progress == null) return child;
+                  final total = progress.expectedTotalBytes;
+                  return Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: total != null && total > 0
+                            ? progress.cumulativeBytesLoaded / total
+                            : null,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Positioned(
+                top: 4,
+                right: 4,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                    size: 24,
+                    color: selected ? scheme.primary : Colors.white,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: Text(
+                    _mediaBadge(m),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

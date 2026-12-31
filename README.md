@@ -6,6 +6,8 @@
 - **不登录、不爬时间线、不抓用户历史、不发帖**：只走「单条/多条 status URL → 媒体」这一条路径。
 - **解析层**：并发请求 `api.fxtwitter.com/i/status/{id}`（v1）、`/2/status/{id}`（v2）与 `api.vxtwitter.com/i/status/{id}`，先返回可用结果者胜出，不依赖 yt-dlp / Nitter / 浏览器自动化。
 - **下载层**：`http` 流式下载 `pbs.twimg.com` / `video.twimg.com`，带进度、并发、重试、0 字节/HTML 错误页校验。
+- **解析预览**：解析完成后按推文展示缩略图（图片 small 变体 / 视频封面），可逐张勾选或一键全选，只下载选中的媒体。
+- **下载历史**：每次下载成功按推文记录文件、保存目录与时间（`history.json`，最多 300 条），历史页可复制链接、再次解析、删除单条或清空。
 
 ---
 
@@ -20,12 +22,14 @@ XMediaDownloader/
 │   │   ├── media_selector.dart     # 原图 ?name=orig / 最高 bitrate mp4 选择
 │   │   ├── fxtwitter_client.dart   # 解析客户端（v1/v2/vx 并发竞速 + 超时放弃）
 │   │   ├── download_manager.dart   # 流式下载队列、进度、校验、host 重写
+│   │   ├── download_history.dart   # 下载历史模型与 history.json 持久化
 │   │   ├── app_config.dart         # 编译期注入：GITHUB_REPO / APP_VERSION / UPDATE_API_BASE
 │   │   ├── update_checker.dart     # GitHub Releases 更新检查与版本号比较
 │   │   └── update_installer.dart   # 更新包（APK）流式下载与校验
 │   ├── services/platform_storage.dart  # 各端默认目录与目录选择
 │   ├── services/platform_system.dart   # 打开外部链接 / 调起 Android 安装器
-│   ├── ui/home_page.dart           # 批量输入 / 解析预览 / 下载进度 UI
+│   ├── ui/home_page.dart           # 批量输入 / 解析预览勾选 / 下载进度 UI
+│   ├── ui/history_page.dart        # 下载历史页（复制链接 / 再次解析 / 删除 / 清空）
 │   ├── ui/update_dialog.dart       # 检查更新 / 新版本下载弹窗
 │   ├── app.dart / main.dart        # Flutter 入口
 │   └── ...
@@ -240,7 +244,7 @@ flutter test
 ## 7. 后续可扩展点
 
 - [ ] 质量选择器：列出 `variants` 全部档位供用户手动选择（最高码率 / 720p / 省流量）
-- [ ] 下载历史与去重：按 `tweetId + mediaId` 落库（SQLite / drift），避免重复下载
+- [ ] 已下载去重：按 `tweetId + mediaId` 落库，解析预览中标注并跳过已下载文件（当前仅标记「已下载」与列出历史）
 - [ ] 引用推文媒体开关（显式 opt-in，仍限定单条链接范围）
 - [ ] 自定义 FxTwitter 实例地址持久化（UI 设置项）与可选 Bearer Token 增强
 - [ ] Android 媒体库扫描广播 + iOS `share_plus` 导出到「文件」App
