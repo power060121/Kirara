@@ -17,6 +17,8 @@ import '../core/url_parser.dart';
 import '../services/platform_storage.dart';
 import '../services/platform_system.dart';
 import 'history_page.dart';
+import 'task_board.dart';
+import 'tasks_page.dart';
 import 'update_dialog.dart';
 
 class HomePage extends StatefulWidget {
@@ -34,14 +36,12 @@ class _HomePageState extends State<HomePage> {
   String _outputDir = '';
   String? _treeUri; // Android：用户经系统选择器授权的 SAF 目录树；null 表示默认 MediaStore 下载目录
   bool _parsing = false;
-  bool _downloading = false;
-  bool _cancelRequested = false;
   String _message = '粘贴一条或多条公开推文链接，点击「解析媒体」；随后一键下载原图与最高码率视频。';
   final List<ParsedTweet> _tweets = [];
-  final List<DownloadTask> _tasks = [];
+  /// 下载任务看板：独立于输入框/解析预览，清空输入或重新解析都不会打断它。
+  final DownloadTaskBoard _board = DownloadTaskBoard();
   int _recognizedCount = 0;
   int _mergedDuplicateCount = 0;
-  DateTime _lastUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   // 解析预览勾选状态：key 为 "<tweetId>#<mediaIndex>"
   final Set<String> _selected = {};
@@ -78,6 +78,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _controller.addListener(_onTextChanged);
+    _board.addListener(_onBoardChanged);
     _initSaveLocation();
     _loadHistory();
     // 启动后静默检查更新：有新版本才在页面顶部显示提示条，失败不打扰用户
@@ -217,26 +218,25 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _controller.removeListener(_onTextChanged);
+    _board.removeListener(_onBoardChanged);
     _controller.dispose();
     _api.close();
     _downloader.close();
+    _board.dispose();
     _updater?.close();
     super.dispose();
   }
 
-  void _onTaskUpdate(DownloadTask task) {
-    final now = DateTime.now();
-    final important = task.status == DownloadStatus.done ||
-        task.status == DownloadStatus.failed ||
-        task.status == DownloadStatus.canceled;
-    if (!important && now.difference(_lastUiUpdate).inMilliseconds < 80) return;
-    _lastUiUpdate = now;
-    if (mounted) {
-      setState(() {
-        final idx = _tasks.indexWhere((t) => t.job.targetPath == task.job.targetPath);
-        if (idx >= 0) _tasks[idx] = task;
-      });
-    }
+  /// 看板进度变化 → 重建首页（看板内部已做 80ms 节流，不会每个数据块都重建）。
+  void _onBoardChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 打开「下载任务」页查看完整的实时进度、取消下载或清理已结束的任务列表。
+  Future<void> _openTasks() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => DownloadTasksPage(board: _board)),
+    );
   }
 
   /// 同时解析的推文条数。每条推文内部还会并行请求 3 个解析源，因此总量不宜过大。
@@ -251,7 +251,6 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _parsing = true;
       _tweets.clear();
-      _tasks.clear();
       _selected.clear();
       _seenTweetIds.clear();
       _message = '正在解析 ${ids.length} 条推文（多条并发解析）...';
@@ -329,6 +328,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _downloadSelected() async {
+    if (_board.isDownloading) {
+      // 已有下载在跑：直接带用户去看任务进度，而不是重复开一批
+      await _openTasks();
+      return;
+    }
     if (_tweets.isEmpty) {
       setState(() => _message = '请先解析至少一条推文。');
       return;
@@ -360,6 +364,10 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
+    // 下载开始前记下推文元数据：下载期间用户可能清空输入或重新解析，
+    // 完成后的历史记录不能依赖届时已被清空的 _tweets
+    final metaById = {for (final t in selectedTweets) t.id: t};
+
     // Android 分区存储：先下载到 App 专属暂存目录（免权限），完成后导出到目标目录
     final isAndroid = Platform.isAndroid;
     final String stagingDir;
@@ -373,20 +381,15 @@ class _HomePageState extends State<HomePage> {
     for (final tweet in selectedTweets) {
       jobs.addAll(buildJobs(tweet, stagingDir));
     }
-    setState(() {
-      _downloading = true;
-      _cancelRequested = false;
-      _tasks
-        ..clear()
-        ..addAll(jobs.map((j) => DownloadTask(j)));
-      _message = '开始下载 ${jobs.length} 个媒体文件...';
-    });
+    // 任务进度交给独立的看板：之后即使清空输入框/重新解析，这里仍持续更新
+    _board.begin(jobs);
+    setState(() => _message = '开始下载 ${jobs.length} 个媒体文件，进度见下方「下载进度」或右上角「下载任务」。');
 
     final tasks = await _downloader.downloadAll(
       jobs,
       concurrency: 2,
-      onUpdate: _onTaskUpdate,
-      shouldCancel: () => _cancelRequested,
+      onUpdate: _board.update,
+      shouldCancel: () => _board.cancelRequested,
     );
     if (!mounted) return;
 
@@ -399,7 +402,7 @@ class _HomePageState extends State<HomePage> {
       for (var i = 0; i < doneTasks.length; i++) {
         final t = doneTasks[i];
         if (mounted) {
-          setState(() => _message = '正在保存到 $_outputDir（${i + 1}/${doneTasks.length}）...');
+          _board.setPhase('正在保存到 $_outputDir（${i + 1}/${doneTasks.length}）');
         }
         final name = p.basename(t.job.targetPath);
         try {
@@ -433,7 +436,7 @@ class _HomePageState extends State<HomePage> {
           .where((name) => !exportFailedNames.contains(name))
           .toList();
       if (files.isEmpty) continue;
-      final meta = _tweets.where((t) => t.id == entry.key).firstOrNull;
+      final meta = metaById[entry.key];
       if (meta == null) continue;
       final rec = HistoryEntry(
         tweetId: meta.id,
@@ -454,26 +457,22 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     final done = tasks.where((t) => t.status == DownloadStatus.done).length;
     final failed = tasks.where((t) => t.status == DownloadStatus.failed).length;
+    final canceled = tasks.where((t) => t.status == DownloadStatus.canceled).length;
+    final String summary;
+    if (isAndroid) {
+      final saved = done - exportErrors.length;
+      summary = '完成：下载成功 $done / ${tasks.length}，已保存 $saved 个到 $_outputDir'
+          '${canceled > 0 ? '，已取消 $canceled 个' : ''}'
+          '${exportErrors.isEmpty ? '' : '；保存失败 ${exportErrors.length} 个：${exportErrors.join('；')}'}';
+    } else {
+      summary = '下载结束：成功 $done / ${tasks.length}，失败 $failed'
+          '${canceled > 0 ? '，已取消 $canceled' : ''}。保存目录：$_outputDir';
+    }
+    _board.finish(tasks, summary: summary);
     setState(() {
-      _downloading = false;
       _history = history;
-      _tasks
-        ..clear()
-        ..addAll(tasks);
-      if (isAndroid) {
-        final saved = done - exportErrors.length;
-        _message = '完成：下载成功 $done / ${tasks.length}，已保存 $saved 个到 $_outputDir'
-            '${exportErrors.isEmpty ? '' : '；保存失败 ${exportErrors.length} 个：${exportErrors.join('；')}'}';
-      } else {
-        _message = '下载结束：成功 $done / ${tasks.length}，失败 $failed。保存目录：$_outputDir';
-      }
+      _message = summary;
     });
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
   }
 
   @override
@@ -484,6 +483,17 @@ class _HomePageState extends State<HomePage> {
         title: const Text('Kirara'),
         centerTitle: false,
         actions: [
+          IconButton(
+            tooltip: '下载任务',
+            onPressed: _openTasks,
+            icon: Badge(
+              isLabelVisible: _board.hasTasks,
+              label: Text('${_board.badgeCount}'),
+              child: _board.isDownloading
+                  ? const Icon(Icons.downloading)
+                  : const Icon(Icons.download),
+            ),
+          ),
           IconButton(
             tooltip: '下载历史',
             onPressed: _openHistory,
@@ -592,13 +602,19 @@ class _HomePageState extends State<HomePage> {
                               label: const Text('从剪贴板粘贴'),
                             ),
                             TextButton.icon(
-                              onPressed: () => setState(() {
-                                _controller.clear();
-                                _tweets.clear();
-                                _tasks.clear();
-                                _selected.clear();
-                                _seenTweetIds.clear();
-                              }),
+                              // 只清空输入框与解析预览；下载任务进度独立保存在看板里，
+                              // 清空不会让正在下载的任务「消失」，可继续在进度区/任务页查看
+                              onPressed: () {
+                                setState(() {
+                                  _controller.clear();
+                                  _tweets.clear();
+                                  _selected.clear();
+                                  _seenTweetIds.clear();
+                                });
+                                if (_board.isDownloading) {
+                                  _showSnack('已清空输入；下载任务仍在继续进行，进度见「下载进度」或右上角「下载任务」。');
+                                }
+                              },
                               icon: const Icon(Icons.clear),
                               label: const Text('清空'),
                             ),
@@ -657,16 +673,16 @@ class _HomePageState extends State<HomePage> {
                         Row(
                           children: [
                             FilledButton.icon(
-                              onPressed: (_downloading || _selectedCount == 0) ? null : _downloadSelected,
+                              onPressed: (_board.isDownloading || _selectedCount == 0) ? null : _downloadSelected,
                               icon: const Icon(Icons.download),
-                              label: Text(_downloading ? '下载中...' : '下载选中（$_selectedCount）'),
+                              label: Text(_board.isDownloading ? '下载中...' : '下载选中（$_selectedCount）'),
                             ),
                             const SizedBox(width: 10),
-                            if (_downloading)
+                            if (_board.isDownloading)
                               OutlinedButton.icon(
-                                onPressed: () => setState(() => _cancelRequested = true),
+                                onPressed: _board.cancelRequested ? null : _board.requestCancel,
                                 icon: const Icon(Icons.cancel),
-                                label: const Text('取消'),
+                                label: Text(_board.cancelRequested ? '正在取消...' : '取消'),
                               ),
                           ],
                         ),
@@ -684,12 +700,27 @@ class _HomePageState extends State<HomePage> {
                   child: Text(_message, style: theme.textTheme.bodyMedium),
                 ),
                 const SizedBox(height: 14),
-                if (_tasks.isNotEmpty) ...[
-                  Text('下载进度', style: theme.textTheme.titleMedium),
+                if (_board.hasTasks) ...[
+                  Row(
+                    children: [
+                      Expanded(child: Text('下载进度', style: theme.textTheme.titleMedium)),
+                      TextButton.icon(
+                        onPressed: _openTasks,
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        label: const Text('任务页'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  DownloadBoardSummary(board: _board),
                   const SizedBox(height: 8),
                   Card(
+                    clipBehavior: Clip.antiAlias,
                     child: Column(
-                      children: _tasks.map((t) => _buildTaskTile(t, theme)).toList(),
+                      children: [
+                        for (var i = 0; i < _board.tasks.length; i++)
+                          DownloadTaskTile(task: _board.tasks[i], index: i + 1, dense: true),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -772,40 +803,6 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildTaskTile(DownloadTask task, ThemeData theme) {
-    final title = p.basename(task.job.targetPath);
-    final subtitle = switch (task.status) {
-      DownloadStatus.queued => '排队中',
-      DownloadStatus.downloading => '${_formatBytes(task.received)} / ${task.total == null ? '未知' : _formatBytes(task.total!)}',
-      DownloadStatus.done => '已完成 · ${_formatBytes(task.received)}',
-      DownloadStatus.failed => '失败 · ${task.error}',
-      DownloadStatus.canceled => '已取消',
-    };
-    return ListTile(
-      dense: true,
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-          if (task.status == DownloadStatus.downloading || task.status == DownloadStatus.queued)
-            LinearProgressIndicator(value: task.status == DownloadStatus.downloading ? task.progress : 0),
-        ],
-      ),
-      trailing: Icon(
-        switch (task.status) {
-          DownloadStatus.done => Icons.check_circle,
-          DownloadStatus.failed => Icons.error,
-          DownloadStatus.canceled => Icons.cancel,
-          DownloadStatus.downloading || DownloadStatus.queued => Icons.downloading,
-        },
-        color: task.status == DownloadStatus.failed
-            ? theme.colorScheme.error
-            : (task.status == DownloadStatus.done ? Colors.green : null),
       ),
     );
   }
